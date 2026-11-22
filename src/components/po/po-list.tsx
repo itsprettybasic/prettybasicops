@@ -295,6 +295,7 @@ export function PoList({ pos, today, initialOpenId }: { pos: PoSummary[]; today:
                   <td className="text-right">
                     <DocumentButton
                       url={`/cetak/po/${p.id}`}
+                      orientation="landscape"
                       fileName={poName(p)}
                       title="Purchase Order"
                       label="PO"

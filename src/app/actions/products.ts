@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { PRODUCT_MEDIA_BUCKET, productMediaPaths, normalizeProduct } from "@/lib/product";
 import type { ActionResult } from "./stock";
 
 function fail(message: string): { ok: false; error: string } {
@@ -12,6 +13,15 @@ function fail(message: string): { ok: false; error: string } {
 function escapeLike(s: string) {
   return s.replace(/[\\%_]/g, (c) => `\\${c}`);
 }
+
+const optText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((v) => (v === "" ? null : v))
+    .nullable()
+    .default(null);
 
 const productSchema = z.object({
   id: z.string().uuid().nullable(),
@@ -31,6 +41,27 @@ const productSchema = z.object({
   fabric_unit: z.enum(["kg", "yard"]).nullable(),
   fabric_qty: z.number().positive("Jumlah kain harus lebih dari 0").max(100000).nullable(),
   fabric_pcs: z.number().positive("Jumlah pcs harus lebih dari 0").max(100000).nullable(),
+  photos: z.array(z.string().max(300)).max(30).default([]),
+  material: optText(200),
+  description: optText(5000),
+  size_chart: optText(5000),
+  sewing_notes: optText(5000),
+  care_notes: optText(2000),
+  production_cost: z.number().min(0, "Harga produksi tidak boleh negatif").max(1e9).nullable().default(null),
+  selling_price: z.number().min(0, "Harga jual tidak boleh negatif").max(1e9).nullable().default(null),
+  accessories: z
+    .array(
+      z.object({
+        id: z.string().max(64),
+        name: z.string().trim().min(1, "Nama aksesoris wajib diisi").max(120),
+        qty: z.number().positive("Kebutuhan aksesoris harus lebih dari 0").max(100000).nullable(),
+        unit: z.string().trim().min(1).max(20),
+        note: optText(500),
+        photos: z.array(z.string().max(300)).max(20),
+      }),
+    )
+    .max(50)
+    .default([]),
   skus: z.array(
     z.object({
       id: z.string().uuid(),
@@ -91,7 +122,26 @@ export async function saveProduct(input: ProductInput): Promise<ActionResult<{ i
     fabric_unit: d.fabric_unit,
     fabric_qty: d.fabric_qty,
     fabric_pcs: d.fabric_pcs,
+    photos: d.photos,
+    material: d.material,
+    description: d.description,
+    size_chart: d.size_chart,
+    sewing_notes: d.sewing_notes,
+    care_notes: d.care_notes,
+    production_cost: d.production_cost,
+    selling_price: d.selling_price,
+    accessories: d.accessories,
   };
+  const newMedia = new Set(productMediaPaths(d));
+  if ([...newMedia].some((p) => !/^products\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$/.test(p)))
+    return fail("Path foto tidak valid");
+
+  // Foto lama yang dihapus dari produk → hapus juga dari storage
+  let removedMedia: string[] = [];
+  if (d.id) {
+    const prev = await supabase.from("products").select("photos, accessories").eq("id", d.id).maybeSingle();
+    if (prev.data) removedMedia = productMediaPaths(normalizeProduct(prev.data)).filter((p) => !newMedia.has(p));
+  }
   const res = d.id
     ? await supabase.from("products").update(values).eq("id", d.id).select("id").single()
     : await supabase.from("products").insert(values).select("id").single();
@@ -100,6 +150,7 @@ export async function saveProduct(input: ProductInput): Promise<ActionResult<{ i
     return fail(res.error.message);
   }
   const productId = res.data.id as string;
+  if (removedMedia.length) await supabase.storage.from(PRODUCT_MEDIA_BUCKET).remove(removedMedia);
 
   // Hanya update SKU yang benar-benar berubah
   if (d.id && d.skus.length > 0) {
@@ -126,4 +177,18 @@ export async function saveProduct(input: ProductInput): Promise<ActionResult<{ i
 
   revalidatePath("/", "layout");
   return { ok: true, data: { id: productId } };
+}
+
+/** Hapus foto yang sudah diupload tapi form-nya dibatalkan (belum tersimpan ke produk mana pun). */
+export async function discardProductMedia(paths: string[]): Promise<ActionResult> {
+  const clean = paths.filter((p) => /^products\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$/.test(p));
+  if (clean.length === 0) return { ok: true, data: undefined };
+  const supabase = await createClient();
+  // Jangan hapus foto yang ternyata dipakai produk
+  const { data, error } = await supabase.from("products").select("photos, accessories");
+  if (error) return fail(error.message);
+  const used = new Set((data ?? []).flatMap((r) => productMediaPaths(normalizeProduct(r))));
+  const orphan = clean.filter((p) => !used.has(p));
+  if (orphan.length) await supabase.storage.from(PRODUCT_MEDIA_BUCKET).remove(orphan);
+  return { ok: true, data: undefined };
 }

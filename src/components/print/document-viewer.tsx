@@ -7,16 +7,22 @@ import { toast } from "sonner";
 import { cn } from "@/lib/cn";
 
 /** Lebar iframe tetap supaya tata letak dokumen selalu sama (A4 = 794px + ruang). */
-const FRAME_W = 860;
-/** A4 dalam mm, margin PDF 10 mm di semua sisi. */
-const PAGE_W = 210;
-const PAGE_H = 297;
-const MARGIN = 10;
+const FRAME_W_PORTRAIT = 860;
+const FRAME_W_LANDSCAPE = 1180;
+/** A4 dalam mm, margin PDF 10 mm (portrait) / 8 mm (landscape). */
+const A4_SHORT = 210;
+const A4_LONG = 297;
+
+export type DocOrientation = "portrait" | "landscape";
 
 /** Style yang disisipkan ke halaman dokumen saat tampil di dalam popup. */
 const EMBED_CSS = `[data-print-toolbar]{display:none!important}body>div{padding-top:16px}`;
 
-async function renderPdf(frame: HTMLIFrameElement) {
+async function renderPdf(frame: HTMLIFrameElement, orientation: DocOrientation) {
+  const landscape = orientation === "landscape";
+  const PAGE_W = landscape ? A4_LONG : A4_SHORT;
+  const PAGE_H = landscape ? A4_SHORT : A4_LONG;
+  const MARGIN = landscape ? 8 : 10;
   const doc = frame.contentDocument;
   const paper = doc?.querySelector<HTMLElement>("[data-paper]");
   if (!doc || !paper) throw new Error("Dokumen belum siap");
@@ -50,7 +56,7 @@ async function renderPdf(frame: HTMLIFrameElement) {
     },
   });
 
-  const pdf = new jsPDF({ unit: "mm", format: "a4" });
+  const pdf = new jsPDF({ unit: "mm", format: "a4", orientation });
   const usableW = PAGE_W - MARGIN * 2;
   const usableH = PAGE_H - MARGIN * 2;
   const pxPerMm = contentW / usableW; // CSS px per mm
@@ -97,13 +103,16 @@ export function DocumentViewer({
   url,
   fileName,
   title,
+  orientation = "portrait",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   url: string;
   fileName: string;
   title: string;
+  orientation?: DocOrientation;
 }) {
+  const FRAME_W = orientation === "landscape" ? FRAME_W_LANDSCAPE : FRAME_W_PORTRAIT;
   const frameRef = useRef<HTMLIFrameElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
@@ -123,7 +132,7 @@ export function DocumentViewer({
     const ro = new ResizeObserver(() => setScale(Math.min(1, (box.clientWidth - 8) / FRAME_W)));
     ro.observe(box);
     return () => ro.disconnect();
-  }, [open, ready]);
+  }, [open, ready, FRAME_W]);
 
   const onLoad = useCallback(async () => {
     const doc = frameRef.current?.contentDocument;
@@ -142,7 +151,7 @@ export function DocumentViewer({
 
   async function getPdf() {
     if (!frameRef.current) throw new Error("Dokumen belum siap");
-    return renderPdf(frameRef.current);
+    return renderPdf(frameRef.current, orientation);
   }
 
   async function download() {
@@ -200,7 +209,7 @@ export function DocumentViewer({
           <Dialog.Content
             aria-describedby={undefined}
             onOpenAutoFocus={(e) => e.preventDefault()}
-            className="pointer-events-auto flex h-[94vh] w-full max-w-[960px] flex-col overflow-hidden rounded-2xl bg-white shadow-[0_20px_60px_rgba(15,23,42,0.2)] focus:outline-none"
+            className={cn("pointer-events-auto flex h-[94vh] w-full flex-col", orientation === "landscape" ? "max-w-[1280px]" : "max-w-[960px]", "overflow-hidden rounded-2xl bg-white shadow-[0_20px_60px_rgba(15,23,42,0.2)] focus:outline-none")}
           >
             <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3 sm:px-5">
               <div className="mr-auto min-w-0">
@@ -280,6 +289,7 @@ export function DocumentButton({
   label,
   className,
   iconOnly,
+  orientation,
 }: {
   url: string;
   fileName: string;
@@ -287,6 +297,7 @@ export function DocumentButton({
   label?: string;
   className?: string;
   iconOnly?: boolean;
+  orientation?: DocOrientation;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -311,7 +322,7 @@ export function DocumentButton({
       </button>
       {open && (
         <div onClick={(e) => e.stopPropagation()}>
-          <DocumentViewer open={open} onOpenChange={setOpen} url={url} fileName={fileName} title={title} />
+          <DocumentViewer open={open} onOpenChange={setOpen} url={url} fileName={fileName} title={title} orientation={orientation} />
         </div>
       )}
     </>

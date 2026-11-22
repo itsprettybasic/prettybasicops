@@ -118,7 +118,7 @@ export function PoDetailModal({
         footerLeft={
           po && (
             <>
-              <DocumentButton url={`/cetak/po/${po.id}`} fileName={poName({ vendor_name: po.vendor.name, batch: po.batch, po_date: po.po_date })} title="Purchase Order" label="Dokumen PO" />
+              <DocumentButton url={`/cetak/po/${po.id}`} orientation="landscape" fileName={poName({ vendor_name: po.vendor.name, batch: po.batch, po_date: po.po_date })} title="Purchase Order" label="Dokumen PO" />
               {isOpenPo && (
                 <Button onClick={() => setEditing(true)}>
                   <Pencil className="h-3.5 w-3.5" /> Edit

@@ -66,3 +66,8 @@ export function stockDocName(d: {
 }): string {
   return join(d.direction === "in" ? "Barang Masuk" : "Barang Keluar", d.type_label, d.channel_label, day(d.doc_date), d.doc_no);
 }
+
+/** "Product Knowledge Alba Midi Skirt" */
+export function productKnowledgeName(p: { name: string }): string {
+  return join("Product Knowledge", p.name);
+}
