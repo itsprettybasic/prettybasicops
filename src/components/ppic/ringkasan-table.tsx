@@ -10,7 +10,7 @@ import { SearchInput } from "@/components/ui/search-input";
 import { RankBadge, StatusBadge } from "@/components/ui/badge";
 import { EmptyRow } from "@/components/ui/table-parts";
 import { exportXlsx } from "@/lib/excel/download";
-import { fmtInt, fmtMonthShort } from "@/lib/format";
+import { fmtInt, fmtRange } from "@/lib/format";
 import { STATUS_PRIORITY } from "@/lib/ppic";
 import { cn } from "@/lib/cn";
 import type { PpicRow } from "@/lib/data/ppic";
@@ -82,12 +82,12 @@ function aggregate(rows: PpicRow[]): ProductAgg[] {
   return list.sort((a, b) => b.forecast - a.forecast || a.name.localeCompare(b.name, "id"));
 }
 
-function MonthHead({ label, month }: { label: string; month: string }) {
+function MonthHead({ label, month }: { label: string; month: { start: string; end: string } }) {
   return (
     <th className="num">
       <span className="inline-flex flex-col items-end">
         <span>{label}</span>
-        <span className="text-[9.5px] font-semibold tracking-normal normal-case text-grey-2">{fmtMonthShort(month)}</span>
+        <span className="text-[9.5px] font-semibold tracking-normal normal-case text-grey-2">{fmtRange(month)}</span>
       </span>
     </th>
   );
@@ -132,7 +132,7 @@ export function RingkasanTable() {
 
   async function exportExcel() {
     setExporting(true);
-    const m = (d: string) => fmtMonthShort(d);
+    const m = (r: { start: string; end: string }) => fmtRange(r);
     try {
       await exportXlsx("ringkasan", today, {
         name: "Ringkasan Produk",
@@ -140,10 +140,10 @@ export function RingkasanTable() {
         columns: [
           { header: "Produk", width: 28, value: (p) => p.name },
           { header: "Jml Varian", numFmt: "#,##0", value: (p) => p.variants },
-          { header: `H-3 bln (${m(months.h3)})`, numFmt: "#,##0", value: (p) => p.h3 },
-          { header: `H-2 bln (${m(months.h2)})`, numFmt: "#,##0", value: (p) => p.h2 },
-          { header: `H-1 bln (${m(months.h1)})`, numFmt: "#,##0", value: (p) => p.h1 },
-          { header: `Bln berjalan (${m(months.current)})`, numFmt: "#,##0", value: (p) => p.current },
+          { header: `H-3 30hr (${m(months.h3)})`, numFmt: "#,##0", value: (p) => p.h3 },
+          { header: `H-2 30hr (${m(months.h2)})`, numFmt: "#,##0", value: (p) => p.h2 },
+          { header: `H-1 30hr (${m(months.h1)})`, numFmt: "#,##0", value: (p) => p.h1 },
+          { header: `Berjalan (${m(months.current)})`, numFmt: "#,##0", value: (p) => p.current },
           { header: "Forecast/bln", numFmt: "#,##0", value: (p) => Math.round(p.forecast) },
           { header: "Stock", numFmt: "#,##0", value: (p) => p.stock },
           { header: "Habis", numFmt: "#,##0", value: (p) => p.habis },
@@ -188,10 +188,10 @@ export function RingkasanTable() {
           <tr>
             <th>Produk</th>
             <th className="num">Jml Varian</th>
-            <MonthHead label="H-3 bln" month={months.h3} />
-            <MonthHead label="H-2 bln" month={months.h2} />
-            <MonthHead label="H-1 bln" month={months.h1} />
-            <MonthHead label="Bln berjalan" month={months.current} />
+            <MonthHead label="H-3 30hr" month={months.h3} />
+            <MonthHead label="H-2 30hr" month={months.h2} />
+            <MonthHead label="H-1 30hr" month={months.h1} />
+            <MonthHead label="Berjalan" month={months.current} />
             <th className="num">Forecast/bln</th>
             <th className="num">Stock</th>
             <th className="num">Habis</th>

@@ -66,6 +66,11 @@ export function fmtDateShort(d: string | Date): string {
   return formatInTimeZone(toDate(d), TIMEZONE, "dd MMM", { locale: localeId });
 }
 
+/** 16 Okt – 15 Nov (rentang tanggal inklusif) */
+export function fmtRange(r: { start: string; end: string }): string {
+  return `${fmtDateShort(r.start).replace(/^0/, "")} – ${fmtDateShort(r.end).replace(/^0/, "")}`;
+}
+
 /** 14:20 */
 export function fmtTime(d: string | Date): string {
   return formatInTimeZone(toDate(d), TIMEZONE, "HH:mm");

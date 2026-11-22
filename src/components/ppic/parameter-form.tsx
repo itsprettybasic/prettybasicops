@@ -8,8 +8,8 @@ import { Panel } from "@/components/ui/panel";
 import { Button } from "@/components/ui/button";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { updatePpicParams } from "@/app/actions/parameter";
-import { DEFAULT_PARAMS, type PpicParams, type Rounding } from "@/lib/ppic";
-import { fmtDate, fmtDec, fmtMonthYear, fmtTime } from "@/lib/format";
+import { DEFAULT_PARAMS, forecastPeriods, type PpicParams, type Rounding } from "@/lib/ppic";
+import { fmtDate, fmtDec, fmtRange, fmtTime } from "@/lib/format";
 import { cn } from "@/lib/cn";
 
 type NumKey = Exclude<keyof PpicParams, "rounding">;
@@ -17,7 +17,16 @@ type Values = Record<NumKey, string>;
 
 const NUM_KEYS = (Object.keys(DEFAULT_PARAMS) as (keyof PpicParams)[]).filter((k): k is NumKey => k !== "rounding");
 
-const INT_KEYS = new Set<NumKey>(["min_cover_days", "max_cover_days", "lead_time_days", "moq", "deadstock_days", "new_product_min_days"]);
+const INT_KEYS = new Set<NumKey>([
+  "min_cover_days",
+  "max_cover_days",
+  "lead_time_days",
+  "moq",
+  "deadstock_days",
+  "new_product_min_days",
+  "period_days",
+  "period_end_offset_days",
+]);
 
 const ROUNDING_LABEL: Record<Rounding, string> = {
   ceil: "Bulatkan ke atas (CEILING) — default",
@@ -101,7 +110,7 @@ function SumLine({ total, label }: { total: number | null; label: string }) {
 
 export function ParameterForm({ initial, updatedAt }: { initial: PpicParams; updatedAt: string | null }) {
   const router = useRouter();
-  const { months } = useAppData();
+  const { today } = useAppData();
   const [values, setValues] = useState<Values>(() => toValues(initial));
   const [rounding, setRounding] = useState<Rounding>(initial.rounding);
   const [baseline, setBaseline] = useState<PpicParams>(initial);
@@ -118,10 +127,31 @@ export function ParameterForm({ initial, updatedAt }: { initial: PpicParams; upd
       if (n === null) errs[k] = "Wajib diisi angka";
       else if (INT_KEYS.has(k) && !Number.isInteger(n)) errs[k] = "Harus bilangan bulat";
     }
-    const positive: NumKey[] = ["min_cover_days", "max_cover_days", "lead_time_days", "moq", "deadstock_days", "new_product_min_days", "rank_a_pct"];
+    const positive: NumKey[] = [
+      "min_cover_days",
+      "max_cover_days",
+      "lead_time_days",
+      "moq",
+      "deadstock_days",
+      "new_product_min_days",
+      "rank_a_pct",
+      "period_days",
+      "weekly_multiplier",
+    ];
     for (const k of positive) if (!errs[k] && (nums[k] as number) <= 0) errs[k] = "Harus lebih dari 0";
-    const nonNeg: NumKey[] = ["weight_h3", "weight_h2", "weight_h1", "weight2_h2", "weight2_h1", "min_forecast_to_produce", "rank_b_pct"];
+    const nonNeg: NumKey[] = [
+      "weight_h3",
+      "weight_h2",
+      "weight_h1",
+      "weight2_h2",
+      "weight2_h1",
+      "min_forecast_to_produce",
+      "rank_b_pct",
+      "period_end_offset_days",
+    ];
     for (const k of nonNeg) if (!errs[k] && (nums[k] as number) < 0) errs[k] = "Tidak boleh negatif";
+    if (!errs.period_days && (nums.period_days as number) < 7) errs.period_days = "Minimal 7 hari";
+    if (!errs.period_end_offset_days && (nums.period_end_offset_days as number) > 60) errs.period_end_offset_days = "Maksimal 60 hari";
     if (!errs.overstock_multiplier && (nums.overstock_multiplier as number) < 1) errs.overstock_multiplier = "Minimal 1 (× Max)";
     if (!errs.min_cover_days && !errs.max_cover_days && (nums.max_cover_days as number) <= (nums.min_cover_days as number))
       errs.max_cover_days = "Harus lebih besar dari Min Stock";
@@ -130,7 +160,7 @@ export function ParameterForm({ initial, updatedAt }: { initial: PpicParams; upd
     const w2 = nums.weight2_h2 !== null && nums.weight2_h1 !== null ? nums.weight2_h2 + nums.weight2_h1 : null;
     let fe: string | null = null;
     if (w3 === null || Math.abs(w3 - 100) > 0.001) fe = "Total bobot H-3 + H-2 + H-1 harus 100%";
-    else if (w2 === null || Math.abs(w2 - 100) > 0.001) fe = "Total bobot produk umur 2 bulan harus 100%";
+    else if (w2 === null || Math.abs(w2 - 100) > 0.001) fe = "Total bobot produk umur 2 periode harus 100%";
     else if (!errs.rank_a_pct && !errs.rank_b_pct && (nums.rank_a_pct as number) + (nums.rank_b_pct as number) > 100)
       fe = "Batas Ranking A + B maksimal 100%";
 
@@ -148,6 +178,11 @@ export function ParameterForm({ initial, updatedAt }: { initial: PpicParams; upd
   const show = (x: number | null, fallback = "…") => (x === null ? fallback : fmtDec(x));
   const minDays = n.new_product_min_days;
   const minDaysText = minDays === 7 ? "1 minggu" : `${show(minDays)} hari`;
+  const periodDays = errors.period_days ? baseline.period_days : (n.period_days as number);
+  const endOffset = errors.period_end_offset_days ? baseline.period_end_offset_days : (n.period_end_offset_days as number);
+  const months = forecastPeriods(today, { period_days: periodDays, period_end_offset_days: endOffset });
+  const endOffsetText = endOffset === 0 ? "hari ini" : endOffset % 7 === 0 ? `H-${endOffset / 7} minggu` : `H-${endOffset} hari`;
+  const weeklyMult = n.weekly_multiplier;
 
   function reset() {
     setValues(toValues(DEFAULT_PARAMS));
@@ -235,72 +270,109 @@ export function ParameterForm({ initial, updatedAt }: { initial: PpicParams; upd
         </div>
       </Panel>
 
-      <Panel title="Bobot Forecast" sub="Total harus 100% · Bulan terakhir = bobot paling besar (paling akurat)">
+      <Panel title="Bobot Forecast" sub="Total harus 100% · Periode terakhir (H-1) = bobot paling besar (paling akurat)">
+        <div className="mb-1.5 text-[12px] font-bold text-ink-3">Periode penjualan</div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Field
+            label="Panjang 1 periode"
+            value={values.period_days}
+            onChange={set("period_days")}
+            error={errors.period_days}
+            suffix="hari"
+            hint="Default 30 hari = 1 bulan"
+          />
+          <Field
+            label="Periode H-1 berakhir"
+            value={values.period_end_offset_days}
+            onChange={set("period_end_offset_days")}
+            error={errors.period_end_offset_days}
+            suffix="hari lalu"
+            hint={`Default 7 = H-1 minggu · sekarang ${endOffsetText} (${fmtDate(months.h1.end)})`}
+          />
+        </div>
+        <div className="mt-2 mb-4 text-[11.5px] text-grey-1">
+          {show(periodDays)} hari × 3 periode dihitung mundur dari {endOffsetText}: H-3 {fmtRange(months.h3)} · H-2 {fmtRange(months.h2)} · H-1{" "}
+          {fmtRange(months.h1)}
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Field
-            label="Bobot H-3 Bulan"
+            label="Bobot H-3 (30 hari)"
             value={values.weight_h3}
             onChange={set("weight_h3")}
             error={errors.weight_h3}
             step="any"
             suffix="%"
-            hint={fmtMonthYear(months.h3)}
+            hint={fmtRange(months.h3)}
           />
           <Field
-            label="Bobot H-2 Bulan"
+            label="Bobot H-2 (30 hari)"
             value={values.weight_h2}
             onChange={set("weight_h2")}
             error={errors.weight_h2}
             step="any"
             suffix="%"
-            hint={fmtMonthYear(months.h2)}
+            hint={fmtRange(months.h2)}
           />
           <Field
-            label="Bobot H-1 Bulan"
+            label="Bobot H-1 (30 hari)"
             value={values.weight_h1}
             onChange={set("weight_h1")}
             error={errors.weight_h1}
             step="any"
             suffix="%"
-            hint={fmtMonthYear(months.h1)}
+            hint={fmtRange(months.h1)}
           />
         </div>
-        <SumLine total={parsed.w3} label="Total bobot 3 bulan" />
+        <SumLine total={parsed.w3} label="Total bobot 3 periode" />
 
-        <div className="mb-1.5 text-[12px] font-bold text-ink-3">Produk umur 2 bulan</div>
+        <div className="mb-1.5 text-[12px] font-bold text-ink-3">Produk umur 2 periode (launch setelah awal H-3)</div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field
-            label="Bobot H-2 Bulan"
+            label="Bobot H-2 (30 hari)"
             value={values.weight2_h2}
             onChange={set("weight2_h2")}
             error={errors.weight2_h2}
             step="any"
             suffix="%"
-            hint={fmtMonthYear(months.h2)}
+            hint={fmtRange(months.h2)}
           />
           <Field
-            label="Bobot H-1 Bulan"
+            label="Bobot H-1 (30 hari)"
             value={values.weight2_h1}
             onChange={set("weight2_h1")}
             error={errors.weight2_h1}
             step="any"
             suffix="%"
-            hint={fmtMonthYear(months.h1)}
+            hint={fmtRange(months.h1)}
           />
         </div>
-        <SumLine total={parsed.w2} label="Total bobot 2 bulan" />
+        <SumLine total={parsed.w2} label="Total bobot 2 periode" />
 
         <InfoBanner head="Logic Produk Baru" variant="green">
-          <strong>Umur ≥ 3 bulan:</strong> Pakai bobot normal {show(n.weight_h3)}% + {show(n.weight_h2)}% + {show(n.weight_h1)}%
+          <strong>Launch ≤ {fmtDate(months.h3.start)}:</strong> Pakai bobot normal {show(n.weight_h3)}% + {show(n.weight_h2)}% + {show(n.weight_h1)}%
           <br />
-          <strong>Umur 2 bulan:</strong> Pakai H-2 ({show(n.weight2_h2)}%) + H-1 ({show(n.weight2_h1)}%)
+          <strong>Launch ≤ {fmtDate(months.h2.start)}:</strong> Pakai H-2 ({show(n.weight2_h2)}%) + H-1 ({show(n.weight2_h1)}%)
           <br />
-          <strong>Umur 1 bulan:</strong> Pakai H-1 saja (100%)
+          <strong>Launch ≤ {fmtDate(months.h1.start)}:</strong> Pakai H-1 saja (100%)
           <br />
-          <strong>Umur 1–4 minggu di bulan berjalan:</strong> Prorata (rata-rata sales per minggu × 4)
+          <strong>Launch setelahnya:</strong> Prorata mingguan = rata-rata sales per minggu × {show(weeklyMult)} (contoh: 1 minggu 10 pcs →{" "}
+          {weeklyMult === null ? "…" : fmtDec(10 * weeklyMult)} pcs/periode)
           <br />
           <strong>Umur &lt; {minDaysText}:</strong> Belum ada forecast, tunggu {minDaysText} dulu
         </InfoBanner>
+
+        <div className="mb-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Field
+            label="Pengali Mingguan Produk Baru"
+            value={values.weekly_multiplier}
+            onChange={set("weekly_multiplier")}
+            error={errors.weekly_multiplier}
+            step="any"
+            suffix="×"
+            hint="Sales per minggu × angka ini = forecast per periode (default 4)"
+          />
+        </div>
 
         <div className="mb-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field

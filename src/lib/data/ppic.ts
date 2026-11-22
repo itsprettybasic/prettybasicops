@@ -6,8 +6,9 @@ import {
   computePpic,
   computeRanking,
   DEFAULT_PARAMS,
-  monthKey,
-  monthStart,
+  forecastPeriods,
+  sumRange,
+  type ForecastPeriods,
   type PpicParams,
   type PpicResult,
   type RankClass,
@@ -37,12 +38,7 @@ export interface PpicRow extends SkuInfo, PpicResult {
   rankOverridden: boolean;
 }
 
-export interface MonthStarts {
-  h3: string;
-  h2: string;
-  h1: string;
-  current: string;
-}
+export type MonthStarts = ForecastPeriods;
 
 export interface PpicData {
   today: string;
@@ -113,22 +109,17 @@ export async function getSkus(opts: { includeInactive?: boolean } = {}): Promise
 export const getPpicData = cache(async (): Promise<PpicData> => {
   const supabase = await createClient();
   const today = todayJakarta();
-  const months: MonthStarts = {
-    h3: monthStart(today, -3),
-    h2: monthStart(today, -2),
-    h1: monthStart(today, -1),
-    current: monthStart(today, 0),
-  };
+  const params = await getParams();
+  const months: MonthStarts = forecastPeriods(today, params);
 
-  const [params, skus, stock, inProduction, monthly, lastSale] = await Promise.all([
-    getParams(),
+  const [skus, stock, inProduction, daily, lastSale] = await Promise.all([
     getSkus(),
     fetchAll<{ sku_id: string; stock: number }>(() => supabase.from("v_sku_stock").select("sku_id, stock")),
     fetchAll<{ sku_id: string; in_production: number }>(() =>
       supabase.from("v_sku_in_production").select("sku_id, in_production"),
     ),
-    fetchAll<{ sku_id: string; month: string; qty: number }>(() =>
-      supabase.from("v_sku_monthly_sales").select("sku_id, month, qty").gte("month", months.h3),
+    fetchAll<{ sku_id: string; sale_date: string; qty: number }>(() =>
+      supabase.from("v_sku_daily_sales").select("sku_id, sale_date, qty").gte("sale_date", months.h3.start),
     ),
     fetchAll<{ sku_id: string; last_sale_date: string }>(() =>
       supabase.from("v_sku_last_sale").select("sku_id, last_sale_date"),
@@ -139,9 +130,9 @@ export const getPpicData = cache(async (): Promise<PpicData> => {
   const prodMap = new Map(inProduction.map((r) => [r.sku_id, r.in_production]));
   const lastSaleMap = new Map(lastSale.map((r) => [r.sku_id, r.last_sale_date]));
   const salesMap = new Map<string, Record<string, number>>();
-  for (const r of monthly) {
+  for (const r of daily) {
     const entry = salesMap.get(r.sku_id) ?? {};
-    entry[monthKey(r.month)] = r.qty;
+    entry[r.sale_date] = r.qty;
     salesMap.set(r.sku_id, entry);
   }
 
@@ -150,7 +141,7 @@ export const getPpicData = cache(async (): Promise<PpicData> => {
     const sales = salesMap.get(s.id) ?? {};
     threeMonthTotals.set(
       s.id,
-      (sales[monthKey(months.h3)] ?? 0) + (sales[monthKey(months.h2)] ?? 0) + (sales[monthKey(months.h1)] ?? 0),
+      sumRange(sales, { start: months.h3.start, end: months.h1.end }),
     );
   }
   const ranks = computeRanking(threeMonthTotals, params);
@@ -161,7 +152,7 @@ export const getPpicData = cache(async (): Promise<PpicData> => {
     const result = computePpic(
       {
         launchDate: s.launch_date,
-        monthlySales: salesMap.get(s.id) ?? {},
+        dailySales: salesMap.get(s.id) ?? {},
         lastSaleDate: lastSaleMap.get(s.id) ?? null,
         stock: stockQty,
         inProduction: inProd,

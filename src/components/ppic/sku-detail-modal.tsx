@@ -112,7 +112,7 @@ export function SkuDetailModal({
       <div className="mb-4 flex flex-col items-start justify-between gap-3 rounded-[10px] border border-line px-4 py-3 text-[12.5px] text-ink-3 sm:flex-row sm:items-center sm:gap-4">
         <div className="leading-relaxed">
           <div>
-            Penjualan H-3 / H-2 / H-1 / Bulan berjalan:{" "}
+            Penjualan periode H-3 / H-2 / H-1 / berjalan:{" "}
             <span className="num font-semibold text-ink">
               {fmtInt(row.sales.h3)} · {fmtInt(row.sales.h2)} · {fmtInt(row.sales.h1)} · {fmtInt(row.sales.current)}
             </span>

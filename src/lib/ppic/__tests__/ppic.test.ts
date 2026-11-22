@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { computeForecast, computePpic, computeRanking, DEFAULT_PARAMS, roundUpToMultiple } from "..";
+import { computeForecast, computePpic, computeRanking, DEFAULT_PARAMS, forecastPeriods, roundUpToMultiple } from "..";
 import type { SkuPpicInput } from "..";
 
 const TODAY = "2026-10-17";
 const P = DEFAULT_PARAMS;
 
 function sku(overrides: Partial<SkuPpicInput>): SkuPpicInput {
-  return { launchDate: "2026-01-10", monthlySales: {}, lastSaleDate: TODAY, stock: 0, inProduction: 0, ...overrides };
+  return { launchDate: "2026-01-10", dailySales: {}, lastSaleDate: TODAY, stock: 0, inProduction: 0, ...overrides };
 }
 
 describe("Contoh 1 — produk lama", () => {
   const r = computePpic(
-    sku({ monthlySales: { "2026-07": 39, "2026-08": 76, "2026-09": 75, "2026-10": 37 }, stock: 4 }),
+    sku({ dailySales: { "2026-07-20": 39, "2026-08-20": 76, "2026-09-20": 75, "2026-10-15": 37 }, stock: 4 }),
     P,
     TODAY,
   );
@@ -31,21 +31,38 @@ describe("Contoh 1 — produk lama", () => {
 
 describe("Contoh 2 — umur 2 bulan", () => {
   it("pakai H-2 40% + H-1 60%", () => {
-    const f = computeForecast(sku({ launchDate: "2026-08-01", monthlySales: { "2026-08": 20, "2026-09": 30 } }), P, TODAY);
+    const f = computeForecast(sku({ launchDate: "2026-08-01", dailySales: { "2026-08-20": 20, "2026-09-20": 30 } }), P, TODAY);
     expect(f.method).toBe("two_months");
     expect(f.forecastMonth).toBeCloseTo(26, 6);
   });
 });
 
-describe("Contoh 3 — launch di tengah bulan", () => {
-  it("bulan launch diprorata", () => {
-    const f = computeForecast(sku({ launchDate: "2026-08-15", monthlySales: { "2026-08": 10, "2026-09": 30 } }), P, TODAY);
-    expect(f.method).toBe("two_months");
-    expect(f.forecastMonth).toBeCloseTo(0.4 * ((10 / 17) * 31) + 0.6 * 30, 6);
-    expect(f.forecastMonth).toBeCloseTo(25.29, 2);
+describe("Contoh 3 — periode 30 hari mundur dari H-1 minggu", () => {
+  it("periode dihitung dari 7 hari lalu", () => {
+    expect(forecastPeriods(TODAY)).toEqual({
+      h3: { start: "2026-07-13", end: "2026-08-11" },
+      h2: { start: "2026-08-12", end: "2026-09-10" },
+      h1: { start: "2026-09-11", end: "2026-10-10" },
+      current: { start: "2026-10-11", end: "2026-10-17" },
+    });
+    expect(forecastPeriods("2026-11-22").h1).toEqual({ start: "2026-10-17", end: "2026-11-15" });
   });
-  it("bulan dengan live < 7 hari tidak dihitung", () => {
-    const f = computeForecast(sku({ launchDate: "2026-08-28", monthlySales: { "2026-08": 3, "2026-09": 30 } }), P, TODAY);
+  it("sales dijumlah per periode, bukan per bulan kalender", () => {
+    const f = computeForecast(
+      sku({ dailySales: { "2026-08-11": 10, "2026-08-12": 20, "2026-09-10": 5, "2026-09-11": 7, "2026-10-10": 3, "2026-10-11": 99 } }),
+      P,
+      TODAY,
+    );
+    expect(f.sales).toEqual({ h3: 10, h2: 25, h1: 10, current: 99 });
+    expect(f.forecastMonth).toBeCloseTo(0.2 * 10 + 0.3 * 25 + 0.5 * 10, 6);
+  });
+  it("periode bisa diatur (28 hari, berakhir 0 hari lalu, pengali 3)", () => {
+    expect(forecastPeriods(TODAY, { period_days: 28, period_end_offset_days: 0 }).h1).toEqual({ start: "2026-09-20", end: "2026-10-17" });
+    const f = computeForecast(sku({ launchDate: "2026-10-10", dailySales: { "2026-10-12": 10 } }), { ...P, period_end_offset_days: 0, weekly_multiplier: 3 }, TODAY);
+    expect(f.forecastMonth).toBe(30);
+  });
+  it("launch setelah awal H-2 → pakai H-1 saja", () => {
+    const f = computeForecast(sku({ launchDate: "2026-08-20", dailySales: { "2026-08-20": 10, "2026-09-20": 30 } }), P, TODAY);
     expect(f.method).toBe("one_month");
     expect(f.forecastMonth).toBe(30);
   });
@@ -53,16 +70,21 @@ describe("Contoh 3 — launch di tengah bulan", () => {
 
 describe("Contoh 4 — produk baru bulan berjalan", () => {
   it("prorata mingguan", () => {
-    const r = computePpic(sku({ launchDate: "2026-10-03", monthlySales: { "2026-10": 10 }, stock: 5 }), P, TODAY);
+    const r = computePpic(sku({ launchDate: "2026-10-03", dailySales: { "2026-10-15": 10 }, stock: 5 }), P, TODAY);
     expect(r.daysLive).toBe(14);
     expect(r.method).toBe("weekly");
     expect(r.forecastMonth).toBe(20);
+  });
+  it("1 minggu terjual 10 → 40/bulan", () => {
+    const f = computeForecast(sku({ launchDate: "2026-10-10", dailySales: { "2026-10-12": 6, "2026-10-16": 4 } }), P, TODAY);
+    expect(f.method).toBe("weekly");
+    expect(f.forecastMonth).toBe(40);
   });
 });
 
 describe("Contoh 5 — produk sangat baru", () => {
   it("BARU tanpa forecast", () => {
-    const r = computePpic(sku({ launchDate: "2026-10-12", monthlySales: { "2026-10": 4 }, stock: 10 }), P, TODAY);
+    const r = computePpic(sku({ launchDate: "2026-10-12", dailySales: { "2026-10-15": 4 }, stock: 10 }), P, TODAY);
     expect(r.daysLive).toBe(5);
     expect(r.status).toBe("BARU");
     expect(r.forecastMonth).toBeNull();
@@ -74,7 +96,7 @@ describe("Contoh 5 — produk sangat baru", () => {
 
 describe("Contoh 6 — overstock", () => {
   it("stock > max × 1,5", () => {
-    const r = computePpic(sku({ monthlySales: { "2026-07": 21, "2026-08": 21, "2026-09": 21 }, stock: 62 }), P, TODAY);
+    const r = computePpic(sku({ dailySales: { "2026-07-20": 21, "2026-08-20": 21, "2026-09-20": 21 }, stock: 62 }), P, TODAY);
     expect(r.forecastMonth).toBeCloseTo(21, 6);
     expect(r.maxStock).toBe(25);
     expect(r.status).toBe("OVERSTOCK");
@@ -86,7 +108,7 @@ describe("Contoh 7 — MOQ", () => {
   it("dibulatkan ke kelipatan MOQ", () => {
     expect(roundUpToMultiple(76, 6)).toBe(78);
     const r = computePpic(
-      sku({ monthlySales: { "2026-07": 39, "2026-08": 76, "2026-09": 75 }, stock: 4 }),
+      sku({ dailySales: { "2026-07-20": 39, "2026-08-20": 76, "2026-09-20": 75 }, stock: 4 }),
       { ...P, moq: 6 },
       TODAY,
     );
@@ -108,46 +130,46 @@ describe("Contoh 8 — ranking", () => {
 });
 
 describe("Status lain", () => {
-  const oldSales = { "2026-07": 39, "2026-08": 76, "2026-09": 75 };
+  const oldSales = { "2026-07-20": 39, "2026-08-20": 76, "2026-09-20": 75 };
   it("HABIS: stock 0, saran dikurangi yang sedang diproduksi", () => {
-    const r = computePpic(sku({ monthlySales: oldSales, stock: 0, inProduction: 30 }), P, TODAY);
+    const r = computePpic(sku({ dailySales: oldSales, stock: 0, inProduction: 30 }), P, TODAY);
     expect(r.status).toBe("HABIS");
     expect(r.suggestion).toBe(50);
   });
   it("STOP: forecast rendah dan stock 0", () => {
-    const r = computePpic(sku({ monthlySales: { "2026-07": 3, "2026-08": 3, "2026-09": 3 }, stock: 0 }), P, TODAY);
+    const r = computePpic(sku({ dailySales: { "2026-07-20": 3, "2026-08-20": 3, "2026-09-20": 3 }, stock: 0 }), P, TODAY);
     expect(r.status).toBe("STOP");
   });
   it("OVERSTOCK: forecast rendah, stock masih ada", () => {
-    const r = computePpic(sku({ monthlySales: { "2026-07": 3, "2026-08": 3, "2026-09": 3 }, stock: 8 }), P, TODAY);
+    const r = computePpic(sku({ dailySales: { "2026-07-20": 3, "2026-08-20": 3, "2026-09-20": 3 }, stock: 8 }), P, TODAY);
     expect(r.status).toBe("OVERSTOCK");
   });
   it("DEADSTOCK: tidak ada sales 60 hari", () => {
     const r = computePpic(
-      sku({ monthlySales: { "2026-07": 30 }, lastSaleDate: "2026-07-31", stock: 12 }),
+      sku({ dailySales: { "2026-07-20": 30 }, lastSaleDate: "2026-07-31", stock: 12 }),
       P,
       TODAY,
     );
     expect(r.status).toBe("DEADSTOCK");
   });
   it("AMAN: di atas Min, di bawah batas overstock", () => {
-    const r = computePpic(sku({ monthlySales: oldSales, stock: 60 }), P, TODAY);
+    const r = computePpic(sku({ dailySales: oldSales, stock: 60 }), P, TODAY);
     expect(r.status).toBe("AMAN");
     expect(r.suggestion).toBe(0);
   });
   it("PRODUKSI memperhitungkan qty yang sedang diproduksi", () => {
-    const r = computePpic(sku({ monthlySales: oldSales, stock: 10, inProduction: 50 }), P, TODAY);
+    const r = computePpic(sku({ dailySales: oldSales, stock: 10, inProduction: 50 }), P, TODAY);
     expect(r.status).toBe("AMAN");
   });
   it("parameter Min 28 hari mengubah Min stock", () => {
-    const r = computePpic(sku({ monthlySales: oldSales, stock: 4 }), { ...P, min_cover_days: 28 }, TODAY);
+    const r = computePpic(sku({ dailySales: oldSales, stock: 4 }), { ...P, min_cover_days: 28 }, TODAY);
     expect(r.minStock).toBe(Math.ceil(2.27 * 28));
   });
 });
 
 describe("Forecast 0", () => {
   it("Min/Max 0, bukan -0", () => {
-    const r = computePpic(sku({ monthlySales: { "2026-07": 0, "2026-08": 0, "2026-09": 0 }, stock: 5 }), P, TODAY);
+    const r = computePpic(sku({ dailySales: { "2026-07-20": 0, "2026-08-20": 0, "2026-09-20": 0 }, stock: 5 }), P, TODAY);
     expect(Object.is(r.minStock, 0)).toBe(true);
     expect(Object.is(r.maxStock, 0)).toBe(true);
   });

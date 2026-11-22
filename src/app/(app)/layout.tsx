@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/data/profile";
 import { getPpicData, type PpicData } from "@/lib/data/ppic";
 import { getWarehouses } from "@/lib/data/warehouses";
 import { AppDataProvider } from "@/components/providers/app-data";
-import { DEFAULT_PARAMS, monthStart } from "@/lib/ppic";
+import { DEFAULT_PARAMS, forecastPeriods } from "@/lib/ppic";
 import { todayJakarta } from "@/lib/format";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -23,7 +23,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     const today = todayJakarta();
     data = {
       today,
-      months: { h3: monthStart(today, -3), h2: monthStart(today, -2), h1: monthStart(today, -1), current: monthStart(today, 0) },
+      months: forecastPeriods(today, DEFAULT_PARAMS),
       params: DEFAULT_PARAMS,
       rows: [],
     };

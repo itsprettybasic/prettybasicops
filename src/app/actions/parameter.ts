@@ -28,13 +28,16 @@ const paramsSchema = z
     new_product_min_days: int("Umur minimal produk", 1),
     rank_a_pct: num("Batas Ranking A", 1).max(100),
     rank_b_pct: num("Batas Ranking B", 0).max(100),
+    period_days: int("Panjang periode", 7).max(120),
+    period_end_offset_days: int("Periode H-1 berakhir", 0).max(60),
+    weekly_multiplier: num("Pengali mingguan", 0.1).max(20),
   })
   .superRefine((p, ctx) => {
     if (p.max_cover_days <= p.min_cover_days) ctx.addIssue({ code: "custom", message: "Max Stock harus lebih besar dari Min Stock" });
     if (Math.abs(p.weight_h3 + p.weight_h2 + p.weight_h1 - 100) > 0.001)
       ctx.addIssue({ code: "custom", message: "Total bobot H-3 + H-2 + H-1 harus 100%" });
     if (Math.abs(p.weight2_h2 + p.weight2_h1 - 100) > 0.001)
-      ctx.addIssue({ code: "custom", message: "Total bobot produk 2 bulan harus 100%" });
+      ctx.addIssue({ code: "custom", message: "Total bobot produk 2 periode harus 100%" });
     if (p.rank_a_pct + p.rank_b_pct > 100) ctx.addIssue({ code: "custom", message: "Batas Ranking A + B maksimal 100%" });
   });
 

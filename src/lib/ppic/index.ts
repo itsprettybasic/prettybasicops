@@ -8,14 +8,15 @@ export { computeForecast, FORECAST_METHOD_LABEL } from "./forecast";
 export { applyRounding, minMax, roundUpToMultiple } from "./minmax";
 export { computeStatus, STATUS_PRIORITY } from "./status";
 export { computeRanking } from "./ranking";
-export { monthStart, monthKey, daysBetween } from "./dates";
+export { monthStart, monthKey, daysBetween, addDays, forecastPeriods, sumRange } from "./dates";
+export type { DateRange, ForecastPeriods } from "./dates";
 
 /** Hitung semua angka PPIC untuk satu SKU (Bagian 8.3 – 8.6). */
 export function computePpic(sku: SkuPpicInput, params: PpicParams, today: string): PpicResult {
   const forecast = computeForecast(sku, params, today);
   const available = sku.stock + sku.inProduction;
 
-  const forecastDay = forecast.forecastMonth === null ? null : forecast.forecastMonth / 30;
+  const forecastDay = forecast.forecastMonth === null ? null : forecast.forecastMonth / params.period_days;
   const { minStock, maxStock } =
     forecastDay === null
       ? { minStock: null, maxStock: null }

@@ -29,6 +29,12 @@ export interface PpicParams {
   new_product_min_days: number;
   rank_a_pct: number;
   rank_b_pct: number;
+  /** Panjang satu periode forecast (hari), default 30 */
+  period_days: number;
+  /** Periode H-1 berakhir berapa hari sebelum hari ini, default 7 (H-1 minggu) */
+  period_end_offset_days: number;
+  /** Produk baru: rata-rata sales per minggu × angka ini = forecast per periode, default 4 */
+  weekly_multiplier: number;
 }
 
 export const DEFAULT_PARAMS: PpicParams = {
@@ -48,13 +54,16 @@ export const DEFAULT_PARAMS: PpicParams = {
   new_product_min_days: 7,
   rank_a_pct: 70,
   rank_b_pct: 20,
+  period_days: 30,
+  period_end_offset_days: 7,
+  weekly_multiplier: 4,
 };
 
 /** Data mentah satu SKU yang dibutuhkan untuk menghitung PPIC. Tanggal dalam format `yyyy-MM-dd`. */
 export interface SkuPpicInput {
   launchDate: string;
-  /** Penjualan (tipe sales saja) per bulan, key `yyyy-MM`. */
-  monthlySales: Record<string, number>;
+  /** Penjualan (tipe sales saja) per hari, key `yyyy-MM-dd`. */
+  dailySales: Record<string, number>;
   lastSaleDate: string | null;
   stock: number;
   inProduction: number;
