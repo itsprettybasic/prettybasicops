@@ -71,3 +71,9 @@ export function stockDocName(d: {
 export function productKnowledgeName(p: { name: string }): string {
   return join("Product Knowledge", p.name);
 }
+
+/** "Rekap Barang Keluar Sales Shopee 1 Nov 2026 - 28 Nov 2026" */
+export function outRecapName(r: { from: string; to: string; filter_label?: string | null }): string {
+  const period = r.from === r.to ? day(r.from) : `${day(r.from)} - ${day(r.to)}`;
+  return join("Rekap Barang Keluar", r.filter_label, period);
+}

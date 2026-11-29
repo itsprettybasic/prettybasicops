@@ -2,7 +2,8 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Pencil, Trash2, Upload } from "lucide-react";
+import Link from "next/link";
+import { ClipboardList, Pencil, Trash2, Upload } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatCard, StatGrid } from "@/components/ui/stat-card";
 import { Panel, Toolbar } from "@/components/ui/panel";
@@ -199,6 +200,14 @@ export function DocumentHistory({ data, receipts = false }: { data: DocumentHist
         }
         actions={
           <>
+            {!receipts && !isIn && (
+              <Link
+                href={`/rekap-keluar?from=${data.from}&to=${data.to}`}
+                className="inline-flex items-center gap-1.5 rounded-[10px] border border-line bg-white px-4 py-[9px] text-[13px] font-semibold text-ink-2 hover:border-grey-3"
+              >
+                <ClipboardList className="h-3.5 w-3.5" /> Rekap
+              </Link>
+            )}
             {!receipts && (
               <Button onClick={() => openUpload(isIn ? "masuk" : "keluar")}>
                 <Upload className="h-3.5 w-3.5" /> Upload Excel

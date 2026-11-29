@@ -12,6 +12,7 @@ import {
   Calculator,
   ChevronLeft,
   ClipboardCheck,
+  ClipboardList,
   History,
   Building2,
   FileText,
@@ -83,6 +84,7 @@ const NAV: {
   {
     section: "Laporan",
     items: [
+      { href: "/rekap-keluar", label: "Rekap Barang Keluar", icon: ClipboardList },
       { href: "/ringkasan", label: "Ringkasan Produk", icon: LineChart },
       { href: "/mutasi", label: "Riwayat Mutasi", icon: ArrowLeftRight },
     ],
