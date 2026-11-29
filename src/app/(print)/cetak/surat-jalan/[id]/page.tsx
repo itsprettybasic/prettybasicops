@@ -3,7 +3,8 @@ import { PrintToolbar } from "@/components/print/print-toolbar";
 import { DocError, DocHeader, DocTable, InfoGrid, NoteBox, Paper, PartyBox, PrintedAt, Signatures } from "@/components/print/doc-parts";
 import { fmtDate } from "@/lib/format";
 import { suratJalanName } from "@/lib/doc-names";
-import { SHIPMENT_UNIT_LABEL, fmtUnitTotals, sumByUnit } from "@/lib/fabric";
+import { fmtUnitTotals, sumByUnit } from "@/lib/fabric";
+import { unitLabel } from "@/lib/units";
 
 export const metadata = { title: "Surat Jalan · Pretty Basic" };
 
@@ -42,7 +43,7 @@ export default async function PrintSuratJalanPage({ params }: { params: Promise<
         <DocTable
           head={["No", "Jenis Kain", "Warna", "Qty", "Satuan", "Keterangan"]}
           align={["r", "l", "l", "r", "l", "l"]}
-          rows={sj.lines.map((l) => [l.line_no, l.fabric_type, l.color, qtyFmt.format(l.qty), SHIPMENT_UNIT_LABEL[l.unit] ?? l.unit, l.note ?? ""])}
+          rows={sj.lines.map((l) => [l.line_no, l.fabric_type, l.color, qtyFmt.format(l.qty), unitLabel(l.unit), l.note ?? ""])}
           foot={["", "Total", "", fmtUnitTotals(sumByUnit(sj.lines)), "", ""]}
         />
 

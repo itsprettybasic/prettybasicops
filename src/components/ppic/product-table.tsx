@@ -17,12 +17,13 @@ import { discardProductMedia, saveProduct } from "@/app/actions/products";
 import { PhotoUploader } from "@/components/ui/photo-uploader";
 import { DocumentButton } from "@/components/print/document-viewer";
 import { productKnowledgeName } from "@/lib/doc-names";
-import { ACCESSORY_UNITS, productMediaPaths, type Accessory, type ProductDetails } from "@/lib/product";
+import { productMediaPaths, type Accessory, type ProductDetails } from "@/lib/product";
 import { OptionPicker, uniqueOptions } from "@/components/ui/option-picker";
 import { exportXlsx } from "@/lib/excel/download";
 import { fmtInt, fmtRupiah } from "@/lib/format";
 import type { SkuInfo } from "@/lib/data/ppic";
-import { FABRIC_UNITS, fabricPerPcs, fabricSummary, type FabricUnit } from "@/lib/fabric";
+import { UnitPicker } from "@/components/ui/unit-picker";
+import { fabricPerPcs, fabricSummary, type FabricUnit } from "@/lib/fabric";
 
 export interface ProductRow extends ProductDetails {
   is_active: boolean;
@@ -572,7 +573,7 @@ function ProductFormModal({
         <div className="mb-3">
           <div className="text-[14px] font-bold text-ink">3. Pemakaian Kain</div>
           <div className="text-[11.5px] text-grey-1">
-            Untuk Kalkulator Kain & kebutuhan kain per PO. Contoh: 1 kg jadi 4 pcs, atau 1,5 yard jadi 1 pcs.
+            Untuk Kalkulator Kain & kebutuhan kain per PO. Contoh: 1 kg jadi 4 pcs, 1,5 yard jadi 1 pcs, atau 2 meter jadi 1 pcs. Satuan lain bisa ditambah lewat &ldquo;+ Tambah satuan&rdquo;.
           </div>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1.4fr_0.8fr_1fr_1fr]">
@@ -589,23 +590,16 @@ function ProductFormModal({
           </div>
           <div>
             <label className="form-label">Satuan</label>
-            <select
-              className="form-input"
+            <UnitPicker
+              kind="kain"
+              allowEmpty
               value={fabricUnit}
-              onChange={(e) => {
-                const u = e.target.value as FabricUnit | "";
+              onChange={(u) => {
                 setFabricUnit(u);
                 if (u && fabricQty.trim() === "") setFabricQty("1");
                 setError(null);
               }}
-            >
-              <option value="">—</option>
-              {FABRIC_UNITS.map((u) => (
-                <option key={u} value={u}>
-                  {u}
-                </option>
-              ))}
-            </select>
+            />
           </div>
           <div>
             <label className="form-label">Kain {fabricUnit ? `(${fabricUnit})` : ""}</label>
@@ -698,13 +692,7 @@ function ProductFormModal({
                   </div>
                   <div>
                     <label className="form-label">Satuan</label>
-                    <select className="form-input" value={a.unit} onChange={(e) => updateAcc(a.id, { unit: e.target.value })}>
-                      {ACCESSORY_UNITS.map((u) => (
-                        <option key={u} value={u}>
-                          {u}
-                        </option>
-                      ))}
-                    </select>
+                    <UnitPicker kind="aksesoris" value={a.unit} onChange={(u) => updateAcc(a.id, { unit: u || "pcs" })} />
                   </div>
                   <div>
                     <label className="form-label">Catatan</label>

@@ -3,6 +3,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { getCurrentUser } from "@/lib/data/profile";
 import { getPpicData, type PpicData } from "@/lib/data/ppic";
 import { getWarehouses } from "@/lib/data/warehouses";
+import { getUnits } from "@/lib/data/units";
 import { AppDataProvider } from "@/components/providers/app-data";
 import { DEFAULT_PARAMS, forecastPeriods } from "@/lib/ppic";
 import { todayJakarta } from "@/lib/format";
@@ -16,6 +17,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   let data: PpicData;
   const warehousesPromise = getWarehouses();
+  const unitsPromise = getUnits();
   try {
     data = await getPpicData();
   } catch {
@@ -28,11 +30,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       rows: [],
     };
   }
-  const warehouses = await warehousesPromise;
+  const [warehouses, units] = await Promise.all([warehousesPromise, unitsPromise]);
   const alertCount = data.rows.filter((r) => r.status === "HABIS" || r.status === "PRODUKSI").length;
 
   return (
-    <AppDataProvider today={data.today} months={data.months} params={data.params} rows={data.rows} warehouses={warehouses}>
+    <AppDataProvider today={data.today} months={data.months} params={data.params} rows={data.rows} warehouses={warehouses} units={units}>
       <AppShell userName={profile.full_name} role={profile.role} alertCount={alertCount}>
         {children}
       </AppShell>

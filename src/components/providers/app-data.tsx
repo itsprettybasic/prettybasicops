@@ -10,6 +10,7 @@ import { StockDocumentModal } from "@/components/stock/stock-document-modal";
 import { ExcelUploadModal, type UploadKind } from "@/components/stock/excel-upload-modal";
 import { SkuDetailModal } from "@/components/ppic/sku-detail-modal";
 import type { Warehouse } from "@/lib/stock/warehouse-types";
+import { DEFAULT_UNITS, type UnitLists } from "@/lib/units";
 
 export interface StockModalPreset {
   direction: Direction;
@@ -31,6 +32,8 @@ interface AppDataValue {
   activeWarehouses: Warehouse[];
   /** id Gudang Utama (null kalau tabel gudang belum ada) */
   defaultWarehouseId: string | null;
+  /** Daftar satuan kain & aksesoris (bisa ditambah sendiri) */
+  units: UnitLists;
   /** Opsi combobox SKU (hanya SKU aktif): nama, kode, stock di kanan. */
   skuOptions: ComboOption[];
   openStockModal: (preset: StockModalPreset) => void;
@@ -52,6 +55,7 @@ export function AppDataProvider({
   params,
   rows,
   warehouses,
+  units = DEFAULT_UNITS,
   children,
 }: {
   today: string;
@@ -59,6 +63,7 @@ export function AppDataProvider({
   params: PpicParams;
   rows: PpicRow[];
   warehouses: Warehouse[];
+  units?: UnitLists;
   children: React.ReactNode;
 }) {
   const [stockPreset, setStockPreset] = useState<StockModalPreset | null>(null);
@@ -103,12 +108,13 @@ export function AppDataProvider({
       warehouses,
       activeWarehouses,
       defaultWarehouseId,
+      units,
       skuOptions,
       openStockModal,
       openUpload,
       openSkuDetail,
     }),
-    [today, months, params, rows, rowById, warehouses, activeWarehouses, defaultWarehouseId, skuOptions, openStockModal, openUpload, openSkuDetail],
+    [today, months, params, rows, rowById, warehouses, activeWarehouses, defaultWarehouseId, units, skuOptions, openStockModal, openUpload, openSkuDetail],
   );
 
   return (

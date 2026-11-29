@@ -38,7 +38,7 @@ const productSchema = z.object({
     .max(80)
     .transform((v) => (v === "" ? null : v))
     .nullable(),
-  fabric_unit: z.enum(["kg", "yard"]).nullable(),
+  fabric_unit: z.string().trim().toLowerCase().min(1, "Satuan kain wajib diisi").max(20, "Satuan maksimal 20 huruf").nullable(),
   fabric_qty: z.number().positive("Jumlah kain harus lebih dari 0").max(100000).nullable(),
   fabric_pcs: z.number().positive("Jumlah pcs harus lebih dari 0").max(100000).nullable(),
   photos: z.array(z.string().max(300)).max(30).default([]),

@@ -18,7 +18,8 @@ import {
   type FabricShipmentDetail,
 } from "@/app/actions/fabric";
 import { fabricShipmentSchema } from "@/lib/validators";
-import { SHIPMENT_UNITS, SHIPMENT_UNIT_LABEL, fmtUnitTotals, sumByUnit, type ShipmentUnit } from "@/lib/fabric";
+import { fmtUnitTotals, sumByUnit, type ShipmentUnit } from "@/lib/fabric";
+import { UnitPicker } from "@/components/ui/unit-picker";
 import { cn } from "@/lib/cn";
 
 interface Line {
@@ -197,7 +198,7 @@ export function FabricFormModal({
         wide
         eyebrow="Pengiriman Kain"
         title={editing ? `Ubah ${shipment.sj_no}` : "Catat Pengiriman Kain"}
-        sub="Kain yang dikirim ke vendor · satuan bisa KG, Yard, Meter, atau Roll"
+        sub="Kain yang dikirim ke vendor · satuan KG, Yard, Meter, Roll, atau tambah satuan sendiri"
         footer={
           <>
             <Button onClick={onClose}>Batal</Button>
@@ -329,18 +330,13 @@ export function FabricFormModal({
                     />
                   </td>
                   <td>
-                    <select
-                      className="select-input w-full !py-1.5"
+                    <UnitPicker
+                      kind="kain"
+                      size="sm"
+                      className="min-w-[96px]"
                       value={l.unit}
-                      aria-label="Satuan"
-                      onChange={(e) => update(l.key, { unit: e.target.value as ShipmentUnit })}
-                    >
-                      {SHIPMENT_UNITS.map((u) => (
-                        <option key={u} value={u}>
-                          {SHIPMENT_UNIT_LABEL[u]}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(u) => update(l.key, { unit: u || "kg" })}
+                    />
                   </td>
                   <td>
                     <input

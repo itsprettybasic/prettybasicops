@@ -13,14 +13,13 @@ import { EmptyRow, Pagination } from "@/components/ui/table-parts";
 import { exportXlsx } from "@/lib/excel/download";
 import { fmtDate, fmtInt, fmtMonthYear } from "@/lib/format";
 import {
-  SHIPMENT_UNIT_LABEL,
   fmtFabricQty,
   fmtUnitTotals,
   mergeUnitTotals,
-  type ShipmentUnit,
   type UnitTotals,
 } from "@/lib/fabric";
 import { cn } from "@/lib/cn";
+import { unitLabel } from "@/lib/units";
 import { DocumentButton } from "@/components/print/document-viewer";
 import { suratJalanName } from "@/lib/doc-names";
 import { FabricDetailModal } from "./fabric-detail-modal";
@@ -162,7 +161,7 @@ export function FabricList({
           { header: "Jenis Kain", width: 22, value: (r) => r.l.fabric_type },
           { header: "Warna", width: 16, value: (r) => r.l.color },
           { header: "Qty", numFmt: "#,##0.##", value: (r) => Number(r.l.qty) },
-          { header: "Satuan", width: 9, value: (r) => SHIPMENT_UNIT_LABEL[r.l.unit as ShipmentUnit] ?? r.l.unit },
+          { header: "Satuan", width: 9, value: (r) => unitLabel(r.l.unit) },
           { header: "Keterangan", width: 24, value: (r) => r.l.note },
           { header: "Status", width: 12, value: (r) => (r.s.status === "diterima" ? "Diterima" : "Dikirim") },
           { header: "Tgl Diterima", width: 14, value: (r) => r.s.received_date },

@@ -2,8 +2,6 @@ import type { FabricUsage } from "@/lib/fabric";
 
 export const PRODUCT_MEDIA_BUCKET = "product-media";
 
-export const ACCESSORY_UNITS = ["pcs", "pasang", "set", "lembar", "cm", "meter", "yard"] as const;
-export type AccessoryUnit = (typeof ACCESSORY_UNITS)[number];
 
 /** Aksesoris tambahan produk (renda, kancing, tali, label, dst). `qty` = kebutuhan per 1 pcs produk. */
 export interface Accessory {

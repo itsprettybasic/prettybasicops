@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { CHANNELS, IN_TYPES, OUT_TYPES } from "@/lib/constants";
-import { SHIPMENT_UNITS } from "@/lib/fabric";
 
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Tanggal tidak valid");
 
@@ -125,7 +124,7 @@ export const fabricShipmentSchema = z.object({
         fabric_type: z.string().trim().min(1, "Jenis kain wajib diisi").max(80),
         color: z.string().trim().min(1, "Warna wajib diisi").max(60),
         qty: z.number().positive("Qty harus lebih dari 0").max(100000),
-        unit: z.enum(SHIPMENT_UNITS),
+        unit: z.string().trim().toLowerCase().min(1, "Satuan wajib diisi").max(20, "Satuan maksimal 20 huruf"),
         note: optStr(200),
       }),
     )

@@ -1,5 +1,5 @@
-export const FABRIC_UNITS = ["kg", "yard"] as const;
-export type FabricUnit = (typeof FABRIC_UNITS)[number];
+/** Satuan kain: kg, yard, meter, roll, atau satuan tambahan (lihat src/lib/units.ts). */
+export type FabricUnit = string;
 
 /** Pemakaian kain produk: `qty` <unit> kain menghasilkan `pcs` pcs. */
 export interface FabricUsage {
@@ -33,9 +33,9 @@ export function fabricSummary(p: FabricUsage): string | null {
 }
 
 // ── Pengiriman kain: satuan per baris ──────────────
+/** Urutan tampilan satuan bawaan; satuan tambahan di belakang. */
 export const SHIPMENT_UNITS = ["kg", "yard", "meter", "roll"] as const;
-export type ShipmentUnit = (typeof SHIPMENT_UNITS)[number];
-export const SHIPMENT_UNIT_LABEL: Record<ShipmentUnit, string> = { kg: "KG", yard: "Yard", meter: "Meter", roll: "Roll" };
+export type ShipmentUnit = string;
 
 const qtyFormat = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 });
 
