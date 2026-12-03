@@ -10,12 +10,19 @@ export type PpicStatus =
   | "STOP"
   | "BARU";
 
+/** Waktu produksi produk: long (default) atau short (cepat diproduksi, Min/Max lebih kecil). */
+export type ProductionTime = "long" | "short";
+
 export type ForecastMethod = "normal" | "two_months" | "one_month" | "weekly" | "none";
 
 export interface PpicParams {
   min_cover_days: number;
   max_cover_days: number;
   lead_time_days: number;
+  /** Min/Max/Lead time untuk produk dengan Waktu Produksi = Short */
+  short_min_cover_days: number;
+  short_max_cover_days: number;
+  short_lead_time_days: number;
   moq: number;
   rounding: Rounding;
   weight_h3: number;
@@ -41,6 +48,9 @@ export const DEFAULT_PARAMS: PpicParams = {
   min_cover_days: 21,
   max_cover_days: 35,
   lead_time_days: 14,
+  short_min_cover_days: 7,
+  short_max_cover_days: 14,
+  short_lead_time_days: 7,
   moq: 1,
   rounding: "ceil",
   weight_h3: 20,
@@ -67,6 +77,8 @@ export interface SkuPpicInput {
   lastSaleDate: string | null;
   stock: number;
   inProduction: number;
+  /** Default long */
+  productionTime?: ProductionTime;
 }
 
 export interface MonthSales {

@@ -19,7 +19,7 @@ export default async function PpicPage() {
     <div>
       <PageHeader
         title="PPIC — Rekomendasi Produksi"
-        sub={`Forecast berdasarkan bobot 3 bulan terakhir · Lead time ${data?.params.lead_time_days ?? 14} hari`}
+        sub={`Forecast berdasarkan bobot 3 bulan terakhir · Lead time Long ${data?.params.lead_time_days ?? 14} hari · Short ${data?.params.short_lead_time_days ?? 7} hari`}
       />
       {error && (
         <InfoBanner variant="warn" head="Data gagal dimuat">

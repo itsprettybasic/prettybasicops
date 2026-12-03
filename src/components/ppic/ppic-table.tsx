@@ -17,7 +17,7 @@ import {
 import { CheckSquare, Download, Plus } from "lucide-react";
 import { toast } from "sonner";
 import type { PpicRow } from "@/lib/data/ppic";
-import { STATUS_PRIORITY, type PpicStatus, type RankClass } from "@/lib/ppic";
+import { PRODUCTION_TIME_LABEL, STATUS_PRIORITY, type PpicStatus, type ProductionTime, type RankClass } from "@/lib/ppic";
 import { exportXlsx } from "@/lib/excel/download";
 import { fmtInt } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -30,6 +30,7 @@ import { SearchInput } from "@/components/ui/search-input";
 import { RankBadge, StatusBadge } from "@/components/ui/badge";
 import { EmptyRow, Pagination, SkuCell, SortHeader } from "@/components/ui/table-parts";
 import { PoFormModal } from "@/components/po/po-form-modal";
+import { ProductionTimeInline } from "@/components/ppic/production-time-toggle";
 
 type StatusFilter = "all" | "HABIS" | "PRODUKSI" | "AMAN" | "OVERSTOCK" | "DEADSTOCK" | "BARU";
 
@@ -83,6 +84,7 @@ export function PpicTable({ rows, today }: { rows: PpicRow[]; today: string }) {
   const [status, setStatus] = useState<StatusFilter>("all");
   const [rank, setRank] = useState<"" | RankClass>("");
   const [product, setProduct] = useState("");
+  const [prodTime, setProdTime] = useState<"" | ProductionTime>("");
   const [sorting, setSorting] = useState<SortingState>([]);
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 25 });
@@ -114,8 +116,9 @@ export function PpicTable({ rows, today }: { rows: PpicRow[]; today: string }) {
     if (status !== "all") f.push({ id: "status", value: status });
     if (rank) f.push({ id: "rank", value: rank });
     if (product) f.push({ id: "product", value: product });
+    if (prodTime) f.push({ id: "productionTime", value: prodTime });
     return f;
-  }, [search, status, rank, product]);
+  }, [search, status, rank, product, prodTime]);
 
   const columns = useMemo(
     () => [
@@ -157,6 +160,18 @@ export function PpicTable({ rows, today }: { rows: PpicRow[]; today: string }) {
         filterFn: equalsFilterFn,
         sortingFn: (a, b) => RANK_ORDER[a.original.rank] - RANK_ORDER[b.original.rank],
         cell: ({ row }) => <RankBadge rank={row.original.rank} overridden={row.original.rankOverridden} />,
+      }),
+      col.accessor("production_time", {
+        id: "productionTime",
+        header: "Waktu Produksi",
+        filterFn: equalsFilterFn,
+        cell: ({ row }) => (
+          <ProductionTimeInline
+            productId={row.original.product_id}
+            productName={row.original.product_name}
+            value={row.original.production_time}
+          />
+        ),
       }),
       col.accessor((r) => r.forecastMonth ?? undefined, {
         id: "forecast",
@@ -291,6 +306,7 @@ export function PpicTable({ rows, today }: { rows: PpicRow[]; today: string }) {
           { header: "Size", width: 10, value: (r) => r.size },
           { header: "Kode SKU", width: 26, value: (r) => r.code },
           { header: "Ranking", width: 10, value: (r) => r.rank },
+          { header: "Waktu Produksi", width: 14, value: (r) => PRODUCTION_TIME_LABEL[r.production_time] },
           { header: "Forecast/bln", numFmt: "#,##0", value: (r) => (r.forecastMonth === null ? null : Math.round(r.forecastMonth)) },
           { header: "Min", numFmt: "#,##0", value: (r) => r.minStock },
           { header: "Max", numFmt: "#,##0", value: (r) => r.maxStock },
@@ -307,7 +323,7 @@ export function PpicTable({ rows, today }: { rows: PpicRow[]; today: string }) {
     }
   }
 
-  const hasFilter = search.trim() !== "" || status !== "all" || rank !== "" || product !== "";
+  const hasFilter = search.trim() !== "" || status !== "all" || rank !== "" || product !== "" || prodTime !== "";
 
   return (
     <>
@@ -372,6 +388,10 @@ export function PpicTable({ rows, today }: { rows: PpicRow[]; today: string }) {
           <>
             Ranking dari penjualan 3 bulan: <strong className="text-ink-3">A</strong> = 70% teratas ·{" "}
             <strong className="text-ink-3">B</strong> = 20% berikutnya · <strong className="text-ink-3">C</strong> = sisanya
+            <br />
+            Waktu Produksi: <strong className="text-ink-3">Long</strong> = Min {params.min_cover_days} / Max {params.max_cover_days} hari ·{" "}
+            <strong className="text-ink-3">Short</strong> = Min {params.short_min_cover_days} / Max {params.short_max_cover_days} hari (atur di
+            Parameter PPIC)
           </>
         }
         actions={
@@ -421,6 +441,18 @@ export function PpicTable({ rows, today }: { rows: PpicRow[]; today: string }) {
               <option value="A">Ranking A</option>
               <option value="B">Ranking B</option>
               <option value="C">Ranking C</option>
+            </select>
+            <select
+              className="select-input"
+              value={prodTime}
+              onChange={(e) => {
+                setProdTime(e.target.value as "" | ProductionTime);
+                resetPage();
+              }}
+            >
+              <option value="">Semua Waktu Produksi</option>
+              <option value="long">Long</option>
+              <option value="short">Short</option>
             </select>
             <select
               className="select-input max-w-[200px]"
@@ -527,6 +559,7 @@ export function PpicTable({ rows, today }: { rows: PpicRow[]; today: string }) {
                           setStatus("all");
                           setRank("");
                           setProduct("");
+                          setProdTime("");
                           resetPage();
                         }}
                       >

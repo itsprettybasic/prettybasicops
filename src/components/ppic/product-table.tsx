@@ -24,6 +24,8 @@ import { fmtInt, fmtRupiah } from "@/lib/format";
 import type { SkuInfo } from "@/lib/data/ppic";
 import { UnitPicker } from "@/components/ui/unit-picker";
 import { fabricPerPcs, fabricSummary, type FabricUnit } from "@/lib/fabric";
+import { coverDays, PRODUCTION_TIME_LABEL, type ProductionTime } from "@/lib/ppic";
+import { ProductionTimeInline, ProductionTimeToggle } from "@/components/ppic/production-time-toggle";
 
 export interface ProductRow extends ProductDetails {
   is_active: boolean;
@@ -70,6 +72,7 @@ export function ProductTable({
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<FabricFilter>("all");
   const [category, setCategory] = useState("");
+  const [prodTime, setProdTime] = useState<"" | ProductionTime>("");
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(25);
   const [editing, setEditing] = useState<ProductRow | null>(null);
@@ -103,11 +106,12 @@ export function ProductTable({
     const q = query.trim().toLowerCase();
     return products.filter((p) => {
       if (category && p.category !== category) return false;
+      if (prodTime && p.production_time !== prodTime) return false;
       if (!q) return true;
       if ([p.name, p.category, p.fabric_type, p.material, ...p.accessories.map((a) => a.name)].some((v) => (v ?? "").toLowerCase().includes(q))) return true;
       return (skusByProduct.get(p.id) ?? []).some((s) => s.code.toLowerCase().includes(q));
     });
-  }, [products, skusByProduct, query, category]);
+  }, [products, skusByProduct, query, category, prodTime]);
 
   const counts = useMemo(() => {
     const c: Record<FabricFilter, number> = { all: searched.length, filled: 0, empty: 0 };
@@ -138,6 +142,7 @@ export function ProductTable({
           { header: "SKU", width: 18, value: (p) => skuBase(skusByProduct.get(p.id) ?? []) ?? "" },
           { header: "Produk", width: 28, value: (p) => p.name },
           { header: "Kategori", width: 16, value: (p) => p.category ?? "" },
+          { header: "Waktu Produksi", width: 14, value: (p) => PRODUCTION_TIME_LABEL[p.production_time] },
           { header: "Jenis Kain", width: 16, value: (p) => p.fabric_type ?? "" },
           { header: "Satuan Kain", value: (p) => p.fabric_unit ?? "" },
           { header: "Kain", numFmt: "#,##0.###", value: (p) => p.fabric_qty },
@@ -199,8 +204,21 @@ export function ProductTable({
               {c.label}
             </FilterChip>
           ))}
+          <div className="ml-auto flex flex-wrap gap-2">
+            <select
+              className="select-input"
+              value={prodTime}
+              onChange={(e) => {
+                setProdTime(e.target.value as "" | ProductionTime);
+                resetPage();
+              }}
+            >
+              <option value="">Semua Waktu Produksi</option>
+              <option value="long">Long</option>
+              <option value="short">Short</option>
+            </select>
           {categories.length > 0 && (
-            <div className="ml-auto">
+            <div>
               <select
                 className="select-input"
                 value={category}
@@ -218,6 +236,7 @@ export function ProductTable({
               </select>
             </div>
           )}
+          </div>
         </Toolbar>
 
         <table className="data-table">
@@ -227,6 +246,7 @@ export function ProductTable({
               <th className="w-[60px]">Foto</th>
               <th>Produk</th>
               <th>Kategori</th>
+              <th>Waktu Produksi</th>
               <th>Bahan / Kain</th>
               <th className="num">Kain / pcs</th>
               <th>Aksesoris</th>
@@ -236,7 +256,7 @@ export function ProductTable({
           </thead>
           <tbody>
             {pageRows.length === 0 && (
-              <EmptyRow colSpan={9}>{products.length === 0 ? "Belum ada produk." : "Tidak ada produk yang cocok dengan filter."}</EmptyRow>
+              <EmptyRow colSpan={10}>{products.length === 0 ? "Belum ada produk." : "Tidak ada produk yang cocok dengan filter."}</EmptyRow>
             )}
             {pageRows.map((p, i) => {
               const base = skuBase(skusByProduct.get(p.id) ?? []);
@@ -261,6 +281,9 @@ export function ProductTable({
                     </div>
                   </td>
                   <td>{p.category ?? dash}</td>
+                  <td onClick={(e) => e.stopPropagation()}>
+                    <ProductionTimeInline productId={p.id} productName={p.name} value={p.production_time} />
+                  </td>
                   <td>
                     <div>{p.material ?? p.fabric_type ?? dash}</div>
                     {p.material && p.fabric_type && <div className="text-[11.5px] text-grey-1">Kain: {p.fabric_type}</div>}
@@ -389,6 +412,9 @@ function ProductFormModal({
   const [fabricPcs, setFabricPcs] = useState(product?.fabric_pcs != null ? String(product.fabric_pcs) : "");
   const [name, setName] = useState(product?.name ?? "");
   const [category, setCategory] = useState(product?.category ?? "");
+  const [productionTime, setProductionTimeValue] = useState<ProductionTime>(product?.production_time ?? "long");
+  const { params } = useAppData();
+  const cover = coverDays(params, productionTime);
   const [drafts, setDrafts] = useState<SkuDraft[]>(() =>
     skus.map((s) => ({ id: s.id, code: s.code, color: s.color, size: s.size })),
   );
@@ -446,6 +472,7 @@ function ProductFormModal({
       id: product?.id ?? null,
       name,
       category,
+      production_time: productionTime,
       skus: drafts,
       photos,
       material,
@@ -531,6 +558,15 @@ function ProductFormModal({
             ))}
           </datalist>
         </div>
+          <div className="sm:col-span-2">
+            <label className="form-label">Waktu Produksi</label>
+            <div className="flex flex-wrap items-center gap-3">
+              <ProductionTimeToggle value={productionTime} onChange={setProductionTimeValue} />
+              <span className="text-[11.5px] text-grey-1">
+                Min Stock {cover.min} hari · Max Stock {cover.max} hari · Lead time {cover.leadTime} hari (atur di Parameter PPIC)
+              </span>
+            </div>
+          </div>
           <div>
             <label className="form-label">Bahan (lengkap)</label>
             <input

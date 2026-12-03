@@ -63,7 +63,17 @@ export function PoFormModal({
   const [poNo, setPoNo] = useState(po?.po_no ?? "");
   const [poDate, setPoDate] = useState(po?.po_date ?? today);
   const [expected, setExpected] = useState(
-    po ? (po.expected_date ?? "") : format(addDays(parseISO(today), params.lead_time_days), "yyyy-MM-dd"),
+    po
+      ? (po.expected_date ?? "")
+      : format(
+          addDays(
+            parseISO(today),
+            skuIds.length > 0 && skuIds.every((id) => rowById.get(id)?.production_time === "short")
+              ? params.short_lead_time_days
+              : params.lead_time_days,
+          ),
+          "yyyy-MM-dd",
+        ),
   );
   const [vendorId, setVendorId] = useState<string | null>(po?.vendor_id ?? null);
   const [batch, setBatch] = useState(po?.batch ?? "");

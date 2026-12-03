@@ -174,3 +174,19 @@ describe("Forecast 0", () => {
     expect(Object.is(r.maxStock, 0)).toBe(true);
   });
 });
+
+describe("Waktu Produksi Long / Short", () => {
+  const sales = { "2026-07-20": 39, "2026-08-20": 76, "2026-09-20": 75, "2026-10-15": 37 };
+  it("Short pakai Min/Max cover Short", () => {
+    const r = computePpic(sku({ dailySales: sales, stock: 4, productionTime: "short" }), P, TODAY);
+    expect(r.minStock).toBe(Math.ceil(2.27 * P.short_min_cover_days));
+    expect(r.maxStock).toBe(Math.ceil(2.27 * P.short_max_cover_days));
+    expect(r.suggestion).toBe(r.maxStock! - 4);
+  });
+  it("tanpa productionTime = Long", () => {
+    const a = computePpic(sku({ dailySales: sales, stock: 4 }), P, TODAY);
+    const b = computePpic(sku({ dailySales: sales, stock: 4, productionTime: "long" }), P, TODAY);
+    expect(a.minStock).toBe(b.minStock);
+    expect(a.maxStock).toBe(Math.ceil(2.27 * P.max_cover_days));
+  });
+});

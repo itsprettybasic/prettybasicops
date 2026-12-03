@@ -19,6 +19,8 @@ export interface ProductDetails extends FabricUsage {
   id: string;
   name: string;
   category: string | null;
+  /** Waktu produksi: long (default) / short */
+  production_time: "long" | "short";
   photos: string[];
   material: string | null;
   description: string | null;
@@ -31,7 +33,7 @@ export interface ProductDetails extends FabricUsage {
 }
 
 export const PRODUCT_DETAIL_COLS =
-  "id, name, category, fabric_type, fabric_unit, fabric_qty, fabric_pcs, photos, material, description, size_chart, sewing_notes, care_notes, production_cost, selling_price, accessories";
+  "id, name, category, production_time, fabric_type, fabric_unit, fabric_qty, fabric_pcs, photos, material, description, size_chart, sewing_notes, care_notes, production_cost, selling_price, accessories";
 
 const numOrNull = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v));
 
@@ -44,6 +46,7 @@ export function normalizeProduct<T extends Record<string, unknown>>(r: T): T & P
     fabric_pcs: numOrNull(r.fabric_pcs),
     production_cost: numOrNull(r.production_cost),
     selling_price: numOrNull(r.selling_price),
+    production_time: r.production_time === "short" ? "short" : "long",
     photos: Array.isArray(r.photos) ? (r.photos as string[]) : [],
     accessories: acc.map((a, i) => ({
       id: a.id ?? `acc-${i}`,

@@ -13,6 +13,7 @@ import { CHANNEL_LABEL, TYPE_LABEL } from "@/lib/constants";
 import { FORECAST_METHOD_LABEL } from "@/lib/ppic";
 import { fmtDateShort, fmtInt } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { ProductionTimeInline } from "@/components/ppic/production-time-toggle";
 
 function Kv({ label, value, unit, tone }: { label: string; value: string; unit?: string; tone?: "neg" | "warn" | "blue" }) {
   return (
@@ -97,6 +98,8 @@ export function SkuDetailModal({
           SKU: {row.code} · Ranking {row.rank}
           {row.rankOverridden && <span className="text-grey-2">(override)</span>}
           <StatusBadge status={row.status} />
+          <span className="text-grey-1">· Waktu Produksi</span>
+          <ProductionTimeInline productId={row.product_id} productName={row.product_name} value={row.production_time} />
         </span>
       }
     >

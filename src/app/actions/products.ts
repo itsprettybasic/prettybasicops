@@ -41,6 +41,7 @@ const productSchema = z.object({
   fabric_unit: z.string().trim().toLowerCase().min(1, "Satuan kain wajib diisi").max(20, "Satuan maksimal 20 huruf").nullable(),
   fabric_qty: z.number().positive("Jumlah kain harus lebih dari 0").max(100000).nullable(),
   fabric_pcs: z.number().positive("Jumlah pcs harus lebih dari 0").max(100000).nullable(),
+  production_time: z.enum(["long", "short"]).default("long"),
   photos: z.array(z.string().max(300)).max(30).default([]),
   material: optText(200),
   description: optText(5000),
@@ -122,6 +123,7 @@ export async function saveProduct(input: ProductInput): Promise<ActionResult<{ i
     fabric_unit: d.fabric_unit,
     fabric_qty: d.fabric_qty,
     fabric_pcs: d.fabric_pcs,
+    production_time: d.production_time,
     photos: d.photos,
     material: d.material,
     description: d.description,
@@ -177,6 +179,17 @@ export async function saveProduct(input: ProductInput): Promise<ActionResult<{ i
 
   revalidatePath("/", "layout");
   return { ok: true, data: { id: productId } };
+}
+
+/** Ubah Waktu Produksi (long/short) satu produk — berlaku untuk semua SKU-nya. */
+export async function setProductionTime(productId: string, time: "long" | "short"): Promise<ActionResult> {
+  const parsed = z.object({ id: z.string().uuid(), time: z.enum(["long", "short"]) }).safeParse({ id: productId, time });
+  if (!parsed.success) return fail("Data tidak valid");
+  const supabase = await createClient();
+  const { error } = await supabase.from("products").update({ production_time: parsed.data.time }).eq("id", parsed.data.id);
+  if (error) return fail(error.message);
+  revalidatePath("/", "layout");
+  return { ok: true, data: undefined };
 }
 
 /** Hapus foto yang sudah diupload tapi form-nya dibatalkan (belum tersimpan ke produk mana pun). */

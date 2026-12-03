@@ -15,6 +15,9 @@ const paramsSchema = z
     min_cover_days: int("Min Stock cover", 1),
     max_cover_days: int("Max Stock cover", 1),
     lead_time_days: int("Lead time", 1),
+    short_min_cover_days: int("Min Stock cover (Short)", 1),
+    short_max_cover_days: int("Max Stock cover (Short)", 1),
+    short_lead_time_days: int("Lead time (Short)", 1),
     moq: int("MOQ", 1),
     rounding: z.enum(["ceil", "floor", "round"]),
     weight_h3: num("Bobot H-3", 0).max(100),
@@ -33,7 +36,9 @@ const paramsSchema = z
     weekly_multiplier: num("Pengali mingguan", 0.1).max(20),
   })
   .superRefine((p, ctx) => {
-    if (p.max_cover_days <= p.min_cover_days) ctx.addIssue({ code: "custom", message: "Max Stock harus lebih besar dari Min Stock" });
+    if (p.max_cover_days <= p.min_cover_days) ctx.addIssue({ code: "custom", message: "Max Stock (Long) harus lebih besar dari Min Stock" });
+    if (p.short_max_cover_days <= p.short_min_cover_days)
+      ctx.addIssue({ code: "custom", message: "Max Stock (Short) harus lebih besar dari Min Stock" });
     if (Math.abs(p.weight_h3 + p.weight_h2 + p.weight_h1 - 100) > 0.001)
       ctx.addIssue({ code: "custom", message: "Total bobot H-3 + H-2 + H-1 harus 100%" });
     if (Math.abs(p.weight2_h2 + p.weight2_h1 - 100) > 0.001)

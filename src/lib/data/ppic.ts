@@ -11,6 +11,7 @@ import {
   type ForecastPeriods,
   type PpicParams,
   type PpicResult,
+  type ProductionTime,
   type RankClass,
 } from "@/lib/ppic";
 import { fetchAll } from "./fetch-all";
@@ -26,6 +27,8 @@ export interface SkuInfo {
   is_active: boolean;
   product_id: string;
   product_name: string;
+  /** Waktu produksi produknya (long/short) */
+  production_time: ProductionTime;
   /** "Produk · Warna · Size" */
   label: string;
 }
@@ -74,7 +77,7 @@ interface SkuQueryRow {
   unit_cost: number | string | null;
   is_active: boolean;
   product_id: string;
-  products: { name: string } | null;
+  products: { name: string; production_time: string | null } | null;
 }
 
 export async function getSkus(opts: { includeInactive?: boolean } = {}): Promise<SkuInfo[]> {
@@ -82,7 +85,7 @@ export async function getSkus(opts: { includeInactive?: boolean } = {}): Promise
   const rows = await fetchAll<SkuQueryRow>(() => {
     let q = supabase
       .from("skus")
-      .select("id, code, color, size, launch_date, rank_override, unit_cost, is_active, product_id, products(name)")
+      .select("id, code, color, size, launch_date, rank_override, unit_cost, is_active, product_id, products(name, production_time)")
       .order("code");
     if (!opts.includeInactive) q = q.eq("is_active", true);
     return q;
@@ -100,6 +103,7 @@ export async function getSkus(opts: { includeInactive?: boolean } = {}): Promise
       is_active: r.is_active,
       product_id: r.product_id,
       product_name: productName,
+      production_time: r.products?.production_time === "short" ? "short" : "long",
       label: skuLabel(productName, r.color, r.size),
     };
   });
@@ -156,6 +160,7 @@ export const getPpicData = cache(async (): Promise<PpicData> => {
         lastSaleDate: lastSaleMap.get(s.id) ?? null,
         stock: stockQty,
         inProduction: inProd,
+        productionTime: s.production_time,
       },
       params,
       today,
