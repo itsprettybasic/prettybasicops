@@ -28,7 +28,7 @@ import { Button } from "@/components/ui/button";
 import { FilterChip } from "@/components/ui/filter-chip";
 import { SearchInput } from "@/components/ui/search-input";
 import { RankBadge, StatusBadge } from "@/components/ui/badge";
-import { EmptyRow, Pagination, SkuCell, SortHeader } from "@/components/ui/table-parts";
+import { EmptyRow, Pagination, SortHeader } from "@/components/ui/table-parts";
 import { PoFormModal } from "@/components/po/po-form-modal";
 import { ProductionTimeInline } from "@/components/ppic/production-time-toggle";
 
@@ -147,11 +147,18 @@ export function PpicTable({ rows, today }: { rows: PpicRow[]; today: string }) {
           />
         ),
       }),
-      col.accessor("label", {
+      col.accessor("product_name", {
         id: "sku",
-        header: "Produk / SKU",
+        header: "Produk",
         filterFn: searchFilterFn,
-        cell: ({ row }) => <SkuCell label={row.original.label} code={row.original.code} />,
+        cell: ({ getValue }) => <span className="font-semibold text-ink">{getValue()}</span>,
+      }),
+      col.accessor("color", { id: "color", header: "Warna" }),
+      col.accessor("size", { id: "size", header: "Size" }),
+      col.accessor("code", {
+        id: "code",
+        header: "Kode SKU",
+        cell: ({ getValue }) => <span className="text-[11.5px] font-medium text-grey-1">{getValue()}</span>,
       }),
       col.accessor("product_name", { id: "product", filterFn: equalsFilterFn }),
       col.accessor("rank", {
@@ -511,7 +518,8 @@ export function PpicTable({ rows, today }: { rows: PpicRow[]; today: string }) {
           )}
         </div>
 
-        <table className="data-table">
+        <div className="overflow-x-auto">
+        <table className="data-table compact">
           <thead>
             {table.getHeaderGroups().map((hg) => (
               <tr key={hg.id}>
@@ -599,6 +607,7 @@ export function PpicTable({ rows, today }: { rows: PpicRow[]; today: string }) {
             ))}
           </tbody>
         </table>
+        </div>
 
         <Pagination
           page={pagination.pageIndex}

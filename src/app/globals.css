@@ -232,3 +232,12 @@ textarea.form-input { resize: vertical; min-height: 60px; }
   border-radius: 6px;
   animation: pulse-soft 1.4s ease-in-out infinite;
 }
+
+/* Tabel rapat ala Excel: satu baris per data, padding kecil */
+.data-table.compact { font-size: 12.5px; }
+.data-table.compact thead th { padding: 8px 8px; white-space: nowrap; }
+.data-table.compact tbody td { padding: 4px 8px; white-space: nowrap; line-height: 1.35; }
+.data-table.compact thead th:first-child,
+.data-table.compact tbody td:first-child { padding-left: 12px; }
+.data-table.compact thead th:last-child,
+.data-table.compact tbody td:last-child { padding-right: 12px; }
