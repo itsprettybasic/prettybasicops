@@ -8,7 +8,7 @@ import { Panel } from "@/components/ui/panel";
 import { Button } from "@/components/ui/button";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { updatePpicParams } from "@/app/actions/parameter";
-import { DEFAULT_PARAMS, forecastPeriods, type PpicParams, type Rounding } from "@/lib/ppic";
+import { DEFAULT_PARAMS, forecastPeriods, type PpicParams, type ProductionTime, type Rounding } from "@/lib/ppic";
 import { fmtDate, fmtDec, fmtRange, fmtTime } from "@/lib/format";
 import { cn } from "@/lib/cn";
 
@@ -119,6 +119,11 @@ export function ParameterForm({ initial, updatedAt }: { initial: PpicParams; upd
   const [baseline, setBaseline] = useState<PpicParams>(initial);
   const [saving, setSaving] = useState(false);
 
+  const [timeTab, setTimeTab] = useState<ProductionTime>("long");
+  const k =
+    timeTab === "short"
+      ? ({ min: "short_min_cover_days", max: "short_max_cover_days", lead: "short_lead_time_days" } as const)
+      : ({ min: "min_cover_days", max: "max_cover_days", lead: "lead_time_days" } as const);
   const set = (k: NumKey) => (v: string) => setValues((prev) => ({ ...prev, [k]: v }));
 
   const { parsed, errors, formError } = useMemo(() => {
@@ -187,6 +192,8 @@ export function ParameterForm({ initial, updatedAt }: { initial: PpicParams; upd
   }, [values, rounding, baseline]);
 
   const n = parsed.nums;
+  const longErr = !!(errors.min_cover_days || errors.max_cover_days || errors.lead_time_days);
+  const shortErr = !!(errors.short_min_cover_days || errors.short_max_cover_days || errors.short_lead_time_days);
   const show = (x: number | null, fallback = "…") => (x === null ? fallback : fmtDec(x));
   const minDays = n.new_product_min_days;
   const minDaysText = minDays === 7 ? "1 minggu" : `${show(minDays)} hari`;
@@ -204,6 +211,8 @@ export function ParameterForm({ initial, updatedAt }: { initial: PpicParams; upd
 
   async function save() {
     if (!parsed.params) {
+      if (timeTab === "long" && shortErr && !longErr) setTimeTab("short");
+      if (timeTab === "short" && longErr && !shortErr) setTimeTab("long");
       toast.error(formError ?? "Periksa kembali isian yang ditandai merah");
       return;
     }
@@ -222,86 +231,64 @@ export function ParameterForm({ initial, updatedAt }: { initial: PpicParams; upd
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 items-start gap-4">
       <Panel title="Rumus Min & Max Stock" sub={`Ubah angka → semua Min/Max otomatis update · ${ROUNDING_SUB[rounding]}`}>
-        <InfoBanner head="Rumus Aktif">
-          <div className="font-semibold text-ink-3">Waktu Produksi Long</div>
+        <div className="mb-4 rounded-[10px] border border-line bg-[#f8f9fb] px-3.5 py-3">
+          <label className="form-label">Waktu Produksi</label>
+          <select
+            className="select-input w-full font-semibold"
+            value={timeTab}
+            onChange={(e) => setTimeTab(e.target.value as ProductionTime)}
+          >
+            <option value="long">Long (default){longErr ? " · ada isian salah" : ""}</option>
+            <option value="short">Short (baju yang cepat){shortErr ? " · ada isian salah" : ""}</option>
+          </select>
+          <div className="form-hint">
+            Pilih Long / Short untuk mengatur Min, Max & Lead Time-nya. Produk diberi Long/Short di Database Produk atau kolom Waktu
+            Produksi di Rekomendasi Produksi.
+          </div>
+        </div>
+
+        <InfoBanner head={`Rumus Aktif · ${timeTab === "short" ? "Short" : "Long"}`}>
           <div>
-            <strong>Min Stock</strong> = {wrap(rounding, <>Forecast/hari × <span className="font-semibold text-primary-2">{show(n.min_cover_days)} hari</span></>)}
+            <strong>Min Stock</strong> = {wrap(rounding, <>Forecast/hari × <span className="font-semibold text-primary-2">{show(n[k.min])} hari</span></>)}
           </div>
           <div>
-            <strong>Max Stock</strong> = {wrap(rounding, <>Forecast/hari × <span className="font-semibold text-primary-2">{show(n.max_cover_days)} hari</span></>)}
-          </div>
-          <div className="mt-1 font-semibold text-ink-3">Waktu Produksi Short</div>
-          <div>
-            <strong>Min Stock</strong> = {wrap(rounding, <>Forecast/hari × <span className="font-semibold text-primary-2">{show(n.short_min_cover_days)} hari</span></>)}
-          </div>
-          <div>
-            <strong>Max Stock</strong> = {wrap(rounding, <>Forecast/hari × <span className="font-semibold text-primary-2">{show(n.short_max_cover_days)} hari</span></>)}
+            <strong>Max Stock</strong> = {wrap(rounding, <>Forecast/hari × <span className="font-semibold text-primary-2">{show(n[k.max])} hari</span></>)}
           </div>
           <div className="mt-1 text-grey-1">
             Saran = kelipatan MOQ {show(n.moq)} pcs dari (Max − Stock − Sedang produksi)
           </div>
         </InfoBanner>
 
-        <div className="mb-1.5 text-[12px] font-bold text-ink-3">Waktu Produksi Long (default)</div>
         <div className="mb-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field
+            key={k.min}
             label="Min Stock = cover berapa hari?"
-            value={values.min_cover_days}
-            onChange={set("min_cover_days")}
-            error={errors.min_cover_days}
+            value={values[k.min]}
+            onChange={set(k.min)}
+            error={errors[k.min]}
             suffix="hari"
-            hint="Biasanya = Lead Time + Safety (14 + 7)"
+            hint={timeTab === "short" ? "Lebih kecil dari Long karena cepat jadi" : "Biasanya = Lead Time + Safety (14 + 7)"}
           />
           <Field
+            key={k.max}
             label="Max Stock = cover berapa hari?"
-            value={values.max_cover_days}
-            onChange={set("max_cover_days")}
-            error={errors.max_cover_days}
+            value={values[k.max]}
+            onChange={set(k.max)}
+            error={errors[k.max]}
             suffix="hari"
             hint="Biasanya = Lead Time + Siklus + Safety"
           />
         </div>
         <div className="mb-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field
+            key={k.lead}
             label="Lead Time Produksi"
-            value={values.lead_time_days}
-            onChange={set("lead_time_days")}
-            error={errors.lead_time_days}
+            value={values[k.lead]}
+            onChange={set(k.lead)}
+            error={errors[k.lead]}
             suffix="hari"
             hint="Untuk estimasi tanggal selesai PO"
           />
-        </div>
-
-        <div className="mb-1.5 border-t border-line pt-3.5 text-[12px] font-bold text-ink-3">Waktu Produksi Short (baju yang cepat)</div>
-        <div className="mb-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Field
-            label="Min Stock = cover berapa hari?"
-            value={values.short_min_cover_days}
-            onChange={set("short_min_cover_days")}
-            error={errors.short_min_cover_days}
-            suffix="hari"
-            hint="Lebih kecil dari Long karena cepat jadi"
-          />
-          <Field
-            label="Max Stock = cover berapa hari?"
-            value={values.short_max_cover_days}
-            onChange={set("short_max_cover_days")}
-            error={errors.short_max_cover_days}
-            suffix="hari"
-          />
-        </div>
-        <div className="mb-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Field
-            label="Lead Time Produksi"
-            value={values.short_lead_time_days}
-            onChange={set("short_lead_time_days")}
-            error={errors.short_lead_time_days}
-            suffix="hari"
-            hint="Untuk estimasi tanggal selesai PO"
-          />
-        </div>
-        <div className="mb-4 text-[11.5px] text-grey-1">
-          Waktu Produksi tiap produk dipilih di Database Produk atau langsung di tabel Rekomendasi Produksi (kolom Waktu Produksi).
         </div>
 
         <div className="mb-4 grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-line pt-3.5">

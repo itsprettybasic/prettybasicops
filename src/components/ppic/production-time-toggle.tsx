@@ -9,7 +9,7 @@ import { cn } from "@/lib/cn";
 
 const OPTIONS: ProductionTime[] = ["long", "short"];
 
-/** Pilihan Long / Short (segmented). Tanpa productId = controlled biasa (dipakai di form). */
+/** Dropdown Long / Short. */
 export function ProductionTimeToggle({
   value,
   onChange,
@@ -22,33 +22,24 @@ export function ProductionTimeToggle({
   disabled?: boolean;
 }) {
   return (
-    <div
-      className={cn("inline-flex rounded-lg border border-line bg-[#f4f6f9] p-0.5", disabled && "opacity-60")}
+    <select
+      aria-label="Waktu Produksi"
+      className={cn(
+        "select-input cursor-pointer font-semibold disabled:cursor-default disabled:opacity-60",
+        size === "sm" ? "py-1.5 pr-7 pl-2.5 text-[12px]" : "min-w-[140px]",
+        value === "short" ? "text-primary-2" : "text-ink",
+      )}
+      value={value}
+      disabled={disabled}
       onClick={(e) => e.stopPropagation()}
+      onChange={(e) => onChange(e.target.value as ProductionTime)}
     >
-      {OPTIONS.map((o) => {
-        const active = value === o;
-        return (
-          <button
-            key={o}
-            type="button"
-            disabled={disabled}
-            onClick={() => !active && onChange(o)}
-            className={cn(
-              "cursor-pointer rounded-md font-semibold transition-colors disabled:cursor-default",
-              size === "sm" ? "px-2 py-0.5 text-[11.5px]" : "px-3.5 py-1.5 text-[13px]",
-              active
-                ? o === "short"
-                  ? "bg-white text-primary-2 shadow-sm"
-                  : "bg-white text-ink shadow-sm"
-                : "text-grey-1 hover:text-ink-3",
-            )}
-          >
-            {PRODUCTION_TIME_LABEL[o]}
-          </button>
-        );
-      })}
-    </div>
+      {OPTIONS.map((o) => (
+        <option key={o} value={o}>
+          {PRODUCTION_TIME_LABEL[o]}
+        </option>
+      ))}
+    </select>
   );
 }
 
